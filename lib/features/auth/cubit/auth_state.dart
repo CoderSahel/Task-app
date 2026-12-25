@@ -2,7 +2,14 @@ part of "auth_cubit.dart";
 
 sealed class AuthState {}
 
+/// The app is still checking for a saved login.
 final class AuthInitial extends AuthState {}
+
+final class AuthLoggedOut extends AuthState {
+  /// Why the user was logged out, when it was not their choice.
+  final String? message;
+  AuthLoggedOut([this.message]);
+}
 
 final class AuthLoading extends AuthState {}
 

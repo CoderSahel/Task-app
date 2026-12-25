@@ -1,24 +1,28 @@
 part of 'tasks_cubit.dart';
 
-sealed class TasksState {
-  const TasksState();
+enum SyncStatus {
+  syncing,
+  synced,
+
+  /// No answer from the server. Changes wait on the phone.
+  offline,
+
+  /// The server answered with an error.
+  failed,
+
+  /// The login is no longer valid.
+  sessionExpired,
 }
 
-final class TasksInitial extends TasksState {}
+class TasksState {
+  /// Null until the phone's own list has been read.
+  final List<TaskModel>? tasks;
+  final SyncStatus status;
 
-final class TasksLoading extends TasksState {}
+  /// The server's explanation when [status] is [SyncStatus.failed].
+  final String? error;
 
-final class TasksError extends TasksState {
-  final String error;
-  TasksError(this.error);
-}
+  const TasksState({this.tasks, this.status = SyncStatus.syncing, this.error});
 
-final class AddNewTaskSuccess extends TasksState {
-  final TaskModel taskModel;
-  const AddNewTaskSuccess(this.taskModel);
-}
-
-final class GetTasksSuccess extends TasksState {
-  final List<TaskModel> tasks;
-  const GetTasksSuccess(this.tasks);
+  int get waiting => tasks?.where((task) => !task.isSynced).length ?? 0;
 }

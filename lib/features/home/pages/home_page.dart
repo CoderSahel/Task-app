@@ -1,39 +1,80 @@
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:frontend/core/constants/utils.dart';
-import 'package:frontend/features/auth/cubit/auth_cubit.dart';
-import 'package:frontend/features/home/cubit/tasks_cubit.dart';
-import 'package:frontend/features/home/pages/add_new_task_page.dart';
-import 'package:frontend/features/home/widgets/date_selector.dart';
-import 'package:frontend/features/home/widgets/task_card.dart';
 import 'package:intl/intl.dart';
+import 'package:task_app/core/constants/utils.dart';
+import 'package:task_app/features/auth/cubit/auth_cubit.dart';
+import 'package:task_app/features/home/cubit/tasks_cubit.dart';
+import 'package:task_app/features/home/pages/task_form_page.dart';
+import 'package:task_app/features/home/widgets/date_selector.dart';
+import 'package:task_app/features/home/widgets/sync_banner.dart';
+import 'package:task_app/features/home/widgets/task_card.dart';
+import 'package:task_app/models/task_model.dart';
+import 'package:task_app/models/user_model.dart';
 
 class HomePage extends StatefulWidget {
-  static MaterialPageRoute route() => MaterialPageRoute(
-        builder: (context) => const HomePage(),
-      );
-  const HomePage({super.key});
+  final UserModel user;
+  const HomePage({super.key, required this.user});
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
+  late final TasksCubit _tasks = context.read<TasksCubit>();
   DateTime selectedDate = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    final user = context.read<AuthCubit>().state as AuthLoggedIn;
-    context.read<TasksCubit>().getAllTasks(token: user.user.token);
-    Connectivity().onConnectivityChanged.listen((data) async {
-      if (data.contains(ConnectivityResult.wifi)) {
-        // ignore: use_build_context_synchronously
-        await context.read<TasksCubit>().syncTasks(user.user.token);
-      }
-    });
+    _tasks.start(widget.user);
+  }
+
+  @override
+  void dispose() {
+    _tasks.stop();
+    super.dispose();
+  }
+
+  Future<bool> _confirm(String title, String body, String action) async {
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return answer ?? false;
+  }
+
+  Future<void> _logout() async {
+    final waiting = _tasks.state.waiting;
+    if (waiting > 0 &&
+        !await _confirm(
+          'Log out?',
+          'Changes not synced yet: $waiting. They stay on this phone and sync '
+              'when you log in to this account again.',
+          'Log out',
+        )) {
+      return;
+    }
+    if (mounted) await context.read<AuthCubit>().logout();
+  }
+
+  Future<void> _delete(TaskModel task) async {
+    if (await _confirm('Delete task?', task.title, 'Delete')) {
+      await _tasks.deleteTask(task);
+    }
   }
 
   @override
@@ -43,94 +84,120 @@ class _HomePageState extends State<HomePage> {
         title: const Text("My Tasks"),
         actions: [
           IconButton(
-            onPressed: () {
-              Navigator.push(context, AddNewTaskPage.route());
-            },
-            icon: const Icon(
-              CupertinoIcons.add,
-            ),
-          )
+            tooltip: 'Add task',
+            onPressed: () =>
+                Navigator.push(context, TaskFormPage.route(day: selectedDate)),
+            icon: const Icon(CupertinoIcons.add),
+          ),
+          IconButton(
+            tooltip: 'Log out',
+            onPressed: _logout,
+            icon: const Icon(Icons.logout),
+          ),
         ],
       ),
-      body: BlocBuilder<TasksCubit, TasksState>(
+      body: BlocConsumer<TasksCubit, TasksState>(
+        listener: (context, state) {
+          if (state.status == SyncStatus.sessionExpired) {
+            context.read<AuthCubit>().logout(
+              message: state.waiting == 0
+                  ? 'Your login has expired. Please log in again.'
+                  : 'Your login has expired. Log in again to sync the '
+                        'changes saved on this phone.',
+            );
+          }
+        },
         builder: (context, state) {
-          if (state is TasksLoading) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+          final all = state.tasks;
+          if (all == null) {
+            return const Center(child: CircularProgressIndicator());
           }
-          if (state is TasksError) {
-            return Center(
-              child: Text(state.error),
-            );
-          }
+          final tasks = all
+              .where((task) => DateUtils.isSameDay(task.dueAt, selectedDate))
+              .toList();
 
-          if (state is GetTasksSuccess) {
-            final tasks = state.tasks
-                .where(
-                  (elem) =>
-                      DateFormat('d').format(elem.dueAt) ==
-                          DateFormat('d').format(selectedDate) &&
-                      selectedDate.month == elem.dueAt.month &&
-                      selectedDate.year == elem.dueAt.year,
-                )
-                .toList();
-
-            return Column(
-              children: [
-                DateSelector(
-                  selectedDate: selectedDate,
-                  onTap: (date) {
-                    setState(() {
-                      selectedDate = date;
-                    });
-                  },
-                ),
-                Expanded(
+          return Column(
+            children: [
+              SyncBanner(state: state, onRetry: _tasks.sync),
+              DateSelector(
+                selectedDate: selectedDate,
+                onTap: (date) => setState(() => selectedDate = date),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _tasks.sync,
                   child: ListView.builder(
-                      itemCount: tasks.length,
-                      itemBuilder: (context, index) {
-                        final task = tasks[index];
-                        return Row(
-                          children: [
-                            Expanded(
-                              child: TaskCard(
-                                color: task.color,
-                                headerText: task.title,
-                                descriptionText: task.description,
-                              ),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemCount: tasks.isEmpty ? 1 : tasks.length,
+                    itemBuilder: (context, index) => tasks.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.all(40),
+                            child: Text(
+                              'No tasks for this day.',
+                              textAlign: TextAlign.center,
                             ),
-                            Container(
-                              height: 10,
-                              width: 10,
-                              decoration: BoxDecoration(
-                                color: strengthenColor(
-                                  task.color,
-                                  0.69,
-                                ),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(12.0),
-                              child: Text(
-                                DateFormat.jm().format(task.dueAt),
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      }),
-                )
-              ],
-            );
-          }
-
-          return const SizedBox();
+                          )
+                        : _buildTask(tasks[index]),
+                  ),
+                ),
+              ),
+            ],
+          );
         },
       ),
+    );
+  }
+
+  Widget _buildTask(TaskModel task) {
+    return Row(
+      children: [
+        Expanded(
+          child: TaskCard(
+            color: task.color,
+            headerText: task.title,
+            descriptionText: task.description,
+          ),
+        ),
+        Container(
+          height: 10,
+          width: 10,
+          decoration: BoxDecoration(
+            color: strengthenColor(task.color, 0.69),
+            shape: BoxShape.circle,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Column(
+            children: [
+              Text(
+                DateFormat.jm().format(task.dueAt),
+                style: const TextStyle(fontSize: 17),
+              ),
+              if (!task.isSynced)
+                const Tooltip(
+                  message: 'Not synced yet',
+                  child: Icon(Icons.cloud_off, size: 18),
+                ),
+            ],
+          ),
+        ),
+        PopupMenuButton<void Function()>(
+          tooltip: 'Edit or delete',
+          onSelected: (action) => action(),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: () =>
+                  Navigator.push(context, TaskFormPage.route(task: task)),
+              child: const Text('Edit'),
+            ),
+            PopupMenuItem(
+              value: () => _delete(task),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

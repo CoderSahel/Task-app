@@ -1,23 +1,29 @@
 import 'package:flutter/material.dart';
 
 Color strengthenColor(Color color, double factor) {
-  int r = (color.red * factor).clamp(0, 255).toInt();
-  int g = (color.green * factor).clamp(0, 255).toInt();
-  int b = (color.blue * factor).clamp(0, 255).toInt();
-
-  return Color.fromARGB(color.alpha, r, g, b);
+  double scale(double channel) => (channel * factor).clamp(0.0, 1.0);
+  return Color.from(
+    alpha: color.a,
+    red: scale(color.r),
+    green: scale(color.g),
+    blue: scale(color.b),
+  );
 }
 
 List<DateTime> generateWeekDates(int weekOffset) {
   final today = DateTime.now();
-  DateTime startOfWeek = today.subtract(Duration(days: today.weekday - 1));
-  startOfWeek = startOfWeek.add(Duration(days: weekOffset * 7));
+  final monday = today.day - (today.weekday - 1) + weekOffset * 7;
 
-  return List.generate(7, (index) => startOfWeek.add(Duration(days: index)));
+  // Building each date from its day number stays correct when clocks change.
+  return List.generate(
+    7,
+    (index) => DateTime(today.year, today.month, monday + index),
+  );
 }
 
+/// Six hex digits, without the alpha channel.
 String rgbToHex(Color color) {
-  return '${color.red.toRadixString(16).padLeft(2, '0')}${color.green.toRadixString(16).padLeft(2, '0')}${color.blue.toRadixString(16).padLeft(2, '0')}';
+  return color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2);
 }
 
 Color hexToRgb(String hex) {

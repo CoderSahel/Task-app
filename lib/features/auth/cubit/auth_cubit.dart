@@ -1,72 +1,90 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:frontend/core/services/sp_service.dart';
-import 'package:frontend/features/auth/repository/auth_local_repository.dart';
-import 'package:frontend/features/auth/repository/auth_remote_repository.dart';
-import 'package:frontend/models/user_model.dart';
+import 'package:task_app/core/network/api_client.dart';
+import 'package:task_app/core/services/token_storage.dart';
+import 'package:task_app/features/auth/repository/auth_local_repository.dart';
+import 'package:task_app/features/auth/repository/auth_remote_repository.dart';
+import 'package:task_app/models/user_model.dart';
 
 part 'auth_state.dart';
 
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit() : super(AuthInitial());
-  final authRemoteRepository = AuthRemoteRepository();
-  final authLocalRepository = AuthLocalRepository();
-  final spService = SpService();
+  AuthCubit({
+    AuthRemoteRepository? remote,
+    AuthLocalRepository? local,
+    TokenStorage? tokens,
+  }) : _remote = remote ?? AuthRemoteRepository(),
+       _local = local ?? AuthLocalRepository(),
+       _tokens = tokens ?? TokenStorage(),
+       super(AuthInitial());
 
-  void getUserData() async {
+  final AuthRemoteRepository _remote;
+  final AuthLocalRepository _local;
+  final TokenStorage _tokens;
+
+  /// Opens with the saved login and does not wait for the server. If the login
+  /// has expired, the first sync finds out.
+  Future<void> restoreSession() async {
     try {
-      emit(AuthLoading());
-      final userModel = await authRemoteRepository.getUserData();
-      if (userModel != null) {
-        await authLocalRepository.insertUser(userModel);
-        emit(AuthLoggedIn(userModel));
-      } else {
-        emit(AuthInitial());
+      final token = await _tokens.read();
+      if (token == null) return emit(AuthLoggedOut());
+      var user = await _local.getUser();
+      if (user == null) {
+        user = await _remote.getUser(token);
+        await _local.saveUser(user);
       }
-    } catch (e) {
-      print(e);
-      emit(AuthInitial());
+      emit(AuthLoggedIn(user.copyWith(token: token)));
+    } on SessionExpiredException {
+      await logout(message: 'Please log in again.');
+    } catch (error) {
+      emit(AuthLoggedOut(_describe(error)));
     }
   }
 
-  void signUp({
+  Future<void> signUp({
     required String name,
     required String email,
     required String password,
   }) async {
+    emit(AuthLoading());
     try {
-      emit(AuthLoading());
-      await authRemoteRepository.signUp(
-        name: name,
-        email: email,
-        password: password,
-      );
-
+      await _remote.signUp(name: name, email: email, password: password);
       emit(AuthSignUp());
-    } catch (e) {
-      emit(AuthError(e.toString()));
+    } catch (error) {
+      emit(AuthError(_describe(error)));
     }
   }
 
-  void login({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> login({required String email, required String password}) async {
+    emit(AuthLoading());
     try {
-      emit(AuthLoading());
-      final userModel = await authRemoteRepository.login(
-        email: email,
-        password: password,
-      );
-
-      if (userModel.token.isNotEmpty) {
-        await spService.setToken(userModel.token);
-      }
-
-      await authLocalRepository.insertUser(userModel);
-
-      emit(AuthLoggedIn(userModel));
-    } catch (e) {
-      emit(AuthError(e.toString()));
+      final user = await _remote.login(email: email, password: password);
+      await _tokens.write(user.token);
+      await _local.saveUser(user);
+      emit(AuthLoggedIn(user));
+    } catch (error) {
+      emit(AuthError(_describe(error)));
     }
+  }
+
+  /// Forgets the login. Tasks stay on the phone under their owner's id, so
+  /// anything not yet synced is still there at the next login.
+  Future<void> logout({String? message}) async {
+    try {
+      await _tokens.clear();
+      await _local.clear();
+      emit(AuthLoggedOut(message));
+    } catch (error) {
+      emit(AuthLoggedOut('The saved login could not be removed.'));
+      debugPrint('Logout failed: $error');
+    }
+  }
+
+  String _describe(Object error) {
+    if (error is ApiException || error is OfflineException) {
+      return error.toString();
+    }
+    debugPrint('Unexpected error: $error');
+    return 'Something went wrong. Please try again.';
   }
 }

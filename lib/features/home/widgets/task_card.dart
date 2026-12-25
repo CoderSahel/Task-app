@@ -13,11 +13,13 @@ class TaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textColor =
+        ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+        ? Colors.white
+        : Colors.black87;
     return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 10,
-      ),
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: color,
@@ -28,16 +30,15 @@ class TaskCard extends StatelessWidget {
         children: [
           Text(
             headerText,
-            style: const TextStyle(
+            style: TextStyle(
+              color: textColor,
               fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
           ),
           Text(
             descriptionText,
-            style: const TextStyle(
-              fontSize: 14,
-            ),
+            style: TextStyle(color: textColor, fontSize: 14),
             maxLines: 4,
             overflow: TextOverflow.ellipsis,
           ),

@@ -1,4 +1,3 @@
-// ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'dart:convert';
 
 class UserModel {
@@ -35,12 +34,12 @@ class UserModel {
     );
   }
 
+  /// The login token is left out, because it belongs in secure storage only.
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'id': id,
       'email': email,
       'name': name,
-      'token': token,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -57,14 +56,12 @@ class UserModel {
     );
   }
 
-  String toJson() => json.encode(toMap());
-
   factory UserModel.fromJson(String source) =>
       UserModel.fromMap(json.decode(source) as Map<String, dynamic>);
 
   @override
   String toString() {
-    return 'UserModel(id: $id, email: $email, name: $name, token: $token, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'UserModel(id: $id, email: $email, name: $name, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override

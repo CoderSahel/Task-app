@@ -1,7 +1,6 @@
-import 'dart:convert';
 import 'dart:ui';
 
-import 'package:frontend/core/constants/utils.dart';
+import 'package:task_app/core/constants/utils.dart';
 
 class TaskModel {
   final String id;
@@ -12,7 +11,13 @@ class TaskModel {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime dueAt;
-  final int isSynced;
+
+  /// False while this copy has changes that the server has not saved.
+  final bool isSynced;
+
+  /// Deleted here, but the server has not been told yet.
+  final bool isDeleted;
+
   TaskModel({
     required this.id,
     required this.uid,
@@ -23,6 +28,7 @@ class TaskModel {
     required this.dueAt,
     required this.color,
     required this.isSynced,
+    this.isDeleted = false,
   });
 
   TaskModel copyWith({
@@ -34,7 +40,8 @@ class TaskModel {
     DateTime? updatedAt,
     DateTime? dueAt,
     Color? color,
-    int? isSynced,
+    bool? isSynced,
+    bool? isDeleted,
   }) {
     return TaskModel(
       id: id ?? this.id,
@@ -46,41 +53,48 @@ class TaskModel {
       dueAt: dueAt ?? this.dueAt,
       color: color ?? this.color,
       isSynced: isSynced ?? this.isSynced,
+      isDeleted: isDeleted ?? this.isDeleted,
     );
   }
 
-  Map<String, dynamic> toMap() {
+  /// What the API expects. Times are sent in UTC.
+  Map<String, dynamic> toApi() {
     return <String, dynamic>{
       'id': id,
-      'uid': uid,
       'title': title,
       'description': description,
-      'createdAt': createdAt.toIso8601String(),
-      'updatedAt': updatedAt.toIso8601String(),
-      'dueAt': dueAt.toIso8601String(),
+      'createdAt': createdAt.toUtc().toIso8601String(),
+      'updatedAt': updatedAt.toUtc().toIso8601String(),
+      'dueAt': dueAt.toUtc().toIso8601String(),
       'hexColor': rgbToHex(color),
-      'isSynced': isSynced,
     };
   }
 
-  factory TaskModel.fromMap(Map<String, dynamic> map) {
-    return TaskModel(
-      id: map['id'] ?? '',
-      uid: map['uid'] ?? '',
-      title: map['title'] ?? '',
-      description: map['description'] ?? '',
-      createdAt: DateTime.parse(map['createdAt']),
-      updatedAt: DateTime.parse(map['updatedAt']),
-      dueAt: DateTime.parse(map['dueAt']),
-      color: hexToRgb(map['hexColor']),
-      isSynced: map['isSynced'] ?? 1,
-    );
+  /// A row in the phone's own database.
+  Map<String, dynamic> toRow() {
+    return <String, dynamic>{
+      ...toApi(),
+      'uid': uid,
+      'isSynced': isSynced ? 1 : 0,
+      'isDeleted': isDeleted ? 1 : 0,
+    };
   }
 
-  String toJson() => json.encode(toMap());
-
-  factory TaskModel.fromJson(String source) =>
-      TaskModel.fromMap(json.decode(source) as Map<String, dynamic>);
+  /// Reads an API answer or a database row. API answers are always synced.
+  factory TaskModel.fromMap(Map<String, dynamic> map) {
+    return TaskModel(
+      id: map['id'],
+      uid: map['uid'],
+      title: map['title'],
+      description: map['description'],
+      createdAt: DateTime.parse(map['createdAt']).toLocal(),
+      updatedAt: DateTime.parse(map['updatedAt']).toLocal(),
+      dueAt: DateTime.parse(map['dueAt']).toLocal(),
+      color: hexToRgb(map['hexColor']),
+      isSynced: (map['isSynced'] ?? 1) == 1,
+      isDeleted: (map['isDeleted'] ?? 0) == 1,
+    );
+  }
 
   @override
   String toString() {
@@ -99,7 +113,8 @@ class TaskModel {
         other.updatedAt == updatedAt &&
         other.dueAt == dueAt &&
         other.color == color &&
-        other.isSynced == isSynced;
+        other.isSynced == isSynced &&
+        other.isDeleted == isDeleted;
   }
 
   @override
@@ -112,6 +127,7 @@ class TaskModel {
         updatedAt.hashCode ^
         dueAt.hashCode ^
         color.hashCode ^
-        isSynced.hashCode;
+        isSynced.hashCode ^
+        isDeleted.hashCode;
   }
 }

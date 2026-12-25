@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task App</title>
+<meta name="description" content="A to-do app for Android that keeps working offline, built with Flutter.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b93a12'/%3E%3Cpath d='M9 17l5 5 10-12' fill='none' stroke='white' stroke-width='3.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header class="wrap top">
+  <strong>Task App</strong>
+  <nav><a href="#try">Try the sync</a><a href="#run">Run it</a><a href="https://github.com/CoderSahel/Task-app">Code</a></nav>
+</header>
+<main>
+  <section class="wrap">
+    <h1>A to-do list that works without a signal</h1>
+    <p class="lead">Task App is a Flutter app for Android. You can add, edit and delete tasks with no connection. They are saved on the phone and sent to the server later.</p>
+    <p>It is a phone app that you run from the code. There is no app store version and no download here.</p>
+  </section>
+
+  <section class="wrap" id="try">
+    <h2>Try the sync</h2>
+    <p>This is a small copy of the app's sync rules, made for this page. It is not the app itself, and nothing leaves your browser. Choose "No connection", add a task, then go back online.</p>
+    <div class="demo">
+      <div class="phone">
+        <h3>On the phone</h3>
+        <label for="connection">Connection</label>
+        <select id="connection" autocomplete="off">
+          <option value="online">Online</option>
+          <option value="offline">No connection</option>
+          <option value="failed">Online, but the server has a problem</option>
+          <option value="expired">Online, but the login has expired</option>
+        </select>
+        <form id="add">
+          <label for="title">New task</label>
+          <input id="title" required maxlength="200" placeholder="Buy train tickets" autocomplete="off">
+          <fieldset>
+            <legend>Color</legend>
+            <label><input type="radio" name="color" value="#f6dec2" checked><span class="swatch" style="background:#f6dec2"></span>Peach</label>
+            <label><input type="radio" name="color" value="#bfe3c8"><span class="swatch" style="background:#bfe3c8"></span>Green</label>
+            <label><input type="radio" name="color" value="#c4d7f5"><span class="swatch" style="background:#c4d7f5"></span>Blue</label>
+          </fieldset>
+          <button>Add task</button>
+        </form>
+        <p id="status" role="status"></p>
+        <button type="button" id="again">Sync now</button>
+        <ul id="phone" aria-label="Tasks on the phone"></ul>
+      </div>
+      <div class="server">
+        <h3>On the server</h3>
+        <ul id="server" aria-label="Tasks on the server"></ul>
+      </div>
+    </div>
+    <noscript><p>The demo needs JavaScript.</p></noscript>
+  </section>
+
+  <section class="wrap">
+    <h2>How the app does it</h2>
+    <ol>
+      <li><strong>Save on the phone first.</strong> Each change goes into a small database on the phone and is marked "not synced yet".</li>
+      <li><strong>Send when possible.</strong> The app syncs after each change, when it opens, when you pull the list down, and when any connection comes back.</li>
+      <li><strong>Never add a task twice.</strong> The phone gives each task its id, so sending it again updates the same task.</li>
+      <li><strong>Say what went wrong.</strong> No connection, a server error and an expired login are shown as three different things.</li>
+      <li><strong>Keep people apart.</strong> Tasks are stored under their owner. Someone else who logs in on the same phone does not see them.</li>
+    </ol>
+  </section>
+
+  <section class="wrap">
+    <h2>What it is built with</h2>
+    <dl>
+      <div><dt>Flutter and Cubit</dt><dd>The screens, and the state behind them.</dd></div>
+      <div><dt>SQLite</dt><dd>The tasks saved on the phone.</dd></div>
+      <div><dt>Secure storage</dt><dd>The login key, encrypted by the phone.</dd></div>
+      <div><dt><a href="https://codersahel.github.io/task-app-backend/">Task App Backend</a></dt><dd>The API for accounts, tasks and sync. Its page has a demo that uses the live server.</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap" id="run">
+    <h2>Run it yourself</h2>
+    <p>You need Flutter and an Android phone or emulator.</p>
+<pre tabindex="0"><code>git clone https://github.com/CoderSahel/Task-app.git
+cd Task-app
+flutter pub get
+flutter run</code></pre>
+    <p>It uses the live demo API unless you give it another address. The <a href="https://github.com/CoderSahel/Task-app#readme">README</a> shows how.</p>
+  </section>
+
+  <section class="wrap">
+    <h2>Current limits</h2>
+    <ul>
+      <li>The demo API sleeps when idle, so the first login can take a minute or more.</li>
+      <li>The demo API is wiped when it restarts. You then need a new account, and tasks from the old account no longer show.</li>
+      <li>If you change a task on two phones, the newest change wins.</li>
+      <li>There is no password reset and there are no reminders.</li>
+    </ul>
+  </section>
+</main>
+<footer class="wrap">Made by Sahel Bej. <a href="https://github.com/CoderSahel/Task-app">Source code on GitHub</a></footer>
+<script src="sync.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
