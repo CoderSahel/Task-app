@@ -1,18 +1,65 @@
+// Every button here calls the live server. The list shown is always the server's answer.
 "use strict";
 
-const $ = (id) => document.getElementById(id);
+const API = "https://task-app-api-sahel.onrender.com";
 const STORE = "task-app-demo";
+const $ = (id) => document.getElementById(id);
 
-function load() {
-  try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; }
-}
-function save(store) {
-  try { localStorage.setItem(STORE, JSON.stringify(store)); } catch { /* Works until the page closes. */ }
+let login = {};
+try { login = JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { /* Start with a new account. */ }
+login = { account: login.account, token: login.token };
+
+function keep() {
+  try { localStorage.setItem(STORE, JSON.stringify(login)); } catch { /* Lasts until the page closes. */ }
 }
 
-const demo = createStore(load(), save);
-let running = false;
-let again = false;
+class ServerError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request(method, path, body, token) {
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  if (token) headers["x-auth-token"] = token;
+  const response = await fetch(API + path, { method, headers, body: body && JSON.stringify(body) });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new ServerError(response.status, data?.error ?? `Error ${response.status}`);
+  return data;
+}
+
+// The visitor gets a test account, so no personal details are needed.
+async function logIn() {
+  login.account ??= {
+    name: "Website visitor",
+    email: `visitor-${crypto.randomUUID()}@example.com`,
+    password: crypto.randomUUID(),
+  };
+  const { email, password } = login.account;
+  const send = () => request("POST", "/auth/login", { email, password });
+  try {
+    login.token = (await send()).token;
+  } catch (error) {
+    if (error.status !== 400) throw error;
+    // New visitor, or the demo server was wiped.
+    await request("POST", "/auth/signup", login.account);
+    login.token = (await send()).token;
+  }
+  keep();
+}
+
+async function call(method, path, body) {
+  if (!login.token) await logIn();
+  try {
+    return await request(method, path, body, login.token);
+  } catch (error) {
+    if (error.status !== 401) throw error;
+    await logIn();
+    return request(method, path, body, login.token);
+  }
+}
 
 function button(text, label, action) {
   const element = document.createElement("button");
@@ -24,102 +71,74 @@ function button(text, label, action) {
   return element;
 }
 
-function item(task, onPhone) {
-  const row = document.createElement("li");
-  row.style.background = `#${task.hexColor}`;
-  const title = document.createElement("strong");
-  title.textContent = task.title;
-  row.append(title);
-  const state = document.createElement("span");
-  if (onPhone) {
-    state.textContent = task.synced ? "Synced" : "Not synced yet";
+function show(tasks) {
+  $("tasks").replaceChildren(...tasks.map((task) => {
+    const row = document.createElement("li");
+    row.style.background = `#${task.hexColor}`;
+    const title = document.createElement("strong");
+    title.textContent = task.title;
+    const time = document.createElement("span");
+    time.textContent = `Saved ${new Date(task.updatedAt).toLocaleString()}`;
     const actions = document.createElement("div");
     actions.append(
       button("Rename", `Rename ${task.title}`, () => {
         const title = prompt("New title", task.title)?.trim();
-        if (title) { demo.rename(task.id, title.slice(0, 200)); sync(); }
+        if (!title) return;
+        const { id, description, hexColor, dueAt, createdAt } = task;
+        run("Renamed on the server.", () => call("POST", "/tasks/sync", [{
+          id, title: title.slice(0, 200), description, hexColor, dueAt, createdAt,
+          updatedAt: new Date().toISOString(),
+        }]));
       }),
-      button("Delete", `Delete ${task.title}`, () => {
-        demo.remove(task.id);
-        $("title").focus();
-        sync();
-      }),
+      button("Delete", `Delete ${task.title}`, () =>
+        run("Deleted from the server.", () => call("DELETE", "/tasks", { taskId: task.id }))),
     );
-    row.append(state, actions);
-  } else {
-    state.textContent = `Last changed ${new Date(task.updatedAt).toLocaleString()}`;
-    row.append(state);
-  }
-  return row;
-}
-
-function fill(list, tasks, onPhone, empty) {
-  list.replaceChildren(...tasks.map((task) => item(task, onPhone)));
+    row.append(title, time, actions);
+    return row;
+  }));
   if (!tasks.length) {
     const row = document.createElement("li");
     row.className = "empty";
-    row.textContent = empty;
-    list.append(row);
+    row.textContent = "No tasks on the server yet.";
+    $("tasks").append(row);
   }
+  $("account").hidden = false;
+  $("email").textContent = login.account.email;
+  $("password").textContent = login.account.password;
 }
 
-function show(message) {
-  if (message) $("status").textContent = message;
-  const { store } = demo;
-  fill($("phone"), store.tasks.filter((task) => !task.deleted), true, "No tasks yet.");
-  fill($("server"), store.server ?? [], false,
-    store.server ? "The server has no tasks for you." : "Add a task to connect to the server.");
-  $("account").hidden = !store.token;
-  if (store.token) {
-    $("email").textContent = store.account.email;
-    $("password").textContent = store.account.password;
-  }
-}
-
-async function sync() {
-  if ($("offline").checked) {
-    const count = demo.waiting();
-    show(count
-      ? `Offline. Changes waiting in this browser: ${count}.`
-      : "Offline. Changes will wait in this browser.");
-    return;
-  }
-  if (running) { again = true; show(); return; }
-  running = true;
-  $("again").disabled = true;
-  show("Talking to the server…");
-  const slow = setTimeout(() => show("The free server is waking up. This can take a minute or two."), 4000);
-  let message;
+async function run(done, action) {
+  $("controls").disabled = true;
+  $("status").textContent = "Talking to the server…";
+  const slow = setTimeout(() => {
+    $("status").textContent = "The free server is waking up. This can take a minute or two.";
+  }, 4000);
+  let worked = false;
   try {
-    do {
-      again = false;
-      await demo.sync();
-    } while (again && !$("offline").checked);
-    message = `Synced with the live server at ${new Date().toLocaleTimeString()}.`;
+    await action?.();
+    show(await call("GET", "/tasks"));
+    $("status").textContent = done;
+    worked = true;
   } catch (error) {
-    message = error instanceof ServerError
-      ? `Not synced. The server answered: ${error.message}`
-      : "Can't reach the server. Changes are saved in this browser.";
+    $("status").textContent = error instanceof ServerError
+      ? `The server answered: ${error.message}`
+      : "Can't reach the server. Please try again.";
   }
   clearTimeout(slow);
-  running = false;
-  $("again").disabled = false;
-  show(message);
-  if (again || $("offline").checked) sync();
+  $("controls").disabled = false;
+  $("title").focus({ preventScroll: true });
+  return worked;
 }
 
-$("add").addEventListener("submit", (event) => {
+$("add").addEventListener("submit", async (event) => {
   event.preventDefault();
   const title = $("title").value.trim();
   if (!title) return;
-  demo.add(title, new FormData(event.target).get("color"));
-  $("title").value = "";
-  $("title").focus();
-  sync();
+  const hexColor = new FormData(event.target).get("color");
+  const saved = await run("Saved on the server.",
+    () => call("POST", "/tasks", { title, description: "", hexColor }));
+  if (saved) $("title").value = "";
 });
-$("offline").addEventListener("change", sync);
-$("again").addEventListener("click", sync);
-window.addEventListener("online", () => { if (demo.store.account) sync(); });
 
-show("Add a task to start. It is saved here first, then sent to the live server.");
-if (demo.store.account) sync();
+$("status").textContent = "Add a task to save it on the live server.";
+if (login.account) run("These are your tasks on the server.");
