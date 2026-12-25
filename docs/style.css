@@ -23,7 +23,7 @@ p, li { max-width: 65ch; }
 .demo li div { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .demo li.empty { color: var(--soft); padding-inline: 0; }
 label, legend { font-weight: 600; }
-input:not([type=radio]), select { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--soft); border-radius: .6rem; padding: .55rem .75rem; margin-bottom: .9rem; }
+input:not([type=radio], [type=checkbox]) { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--soft); border-radius: .6rem; padding: .55rem .75rem; margin-bottom: .9rem; }
 fieldset { border: 0; padding: 0; margin: 0 0 .9rem; display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 fieldset label { font-weight: 400; display: flex; align-items: center; gap: .4rem; }
 .swatch { width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 1px solid var(--soft); }
@@ -44,3 +44,8 @@ footer { padding-block: 2rem; border-top: 1px solid var(--line); color: var(--so
 .shots img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 1.25rem; }
 .shots figcaption { margin-top: .75rem; color: var(--soft); font-size: .95rem; }
 @media (max-width: 42rem) { .shots { grid-template-columns: repeat(3, 70%); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: .75rem; } .shots figure { scroll-snap-align: start; } }
+.check { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+.server > p { color: var(--soft); margin: 0; }
+details { margin-top: 1rem; overflow-wrap: anywhere; }
+summary { cursor: pointer; font-weight: 600; }
+button:disabled { opacity: .6; cursor: progress; }

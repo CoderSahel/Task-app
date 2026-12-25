@@ -6,7 +6,7 @@
 <title>Task App</title>
 <meta name="description" content="A to-do app for Android that keeps working offline, built with Flutter.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b93a12'/%3E%3Cpath d='M9 17l5 5 10-12' fill='none' stroke='white' stroke-width='3.5'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="wrap top">
@@ -41,35 +41,36 @@
 
   <section class="wrap" id="try">
     <h2>Try the sync</h2>
-    <p>This is a small copy of the app's sync rules, made for this page. It is not the app itself, and nothing leaves your browser. Choose "No connection", add a task, then go back online.</p>
+    <p>This page talks to the same live server as the app. Add a task and it is really saved there. Tick "Stay offline", make some changes, then untick it to see them sync.</p>
+    <p>You get a test account, so you don't need to sign up. The demo server is wiped when it restarts, so don't write anything private.</p>
     <div class="demo">
       <div class="phone">
-        <h3>On the phone</h3>
-        <label for="connection">Connection</label>
-        <select id="connection" autocomplete="off">
-          <option value="online">Online</option>
-          <option value="offline">No connection</option>
-          <option value="failed">Online, but the server has a problem</option>
-          <option value="expired">Online, but the login has expired</option>
-        </select>
+        <h3>In this browser</h3>
+        <label class="check"><input type="checkbox" id="offline" autocomplete="off"> Stay offline</label>
         <form id="add">
           <label for="title">New task</label>
           <input id="title" required maxlength="200" placeholder="Buy train tickets" autocomplete="off">
           <fieldset>
             <legend>Color</legend>
-            <label><input type="radio" name="color" value="#f6dec2" checked><span class="swatch" style="background:#f6dec2"></span>Peach</label>
-            <label><input type="radio" name="color" value="#bfe3c8"><span class="swatch" style="background:#bfe3c8"></span>Green</label>
-            <label><input type="radio" name="color" value="#c4d7f5"><span class="swatch" style="background:#c4d7f5"></span>Blue</label>
+            <label><input type="radio" name="color" value="f6dec2" checked><span class="swatch" style="background:#f6dec2"></span>Peach</label>
+            <label><input type="radio" name="color" value="bfe3c8"><span class="swatch" style="background:#bfe3c8"></span>Green</label>
+            <label><input type="radio" name="color" value="c4d7f5"><span class="swatch" style="background:#c4d7f5"></span>Blue</label>
           </fieldset>
           <button>Add task</button>
         </form>
         <p id="status" role="status"></p>
         <button type="button" id="again">Sync now</button>
-        <ul id="phone" aria-label="Tasks on the phone"></ul>
+        <ul id="phone" aria-label="Tasks in this browser"></ul>
       </div>
       <div class="server">
-        <h3>On the server</h3>
-        <ul id="server" aria-label="Tasks on the server"></ul>
+        <h3>On the live server</h3>
+        <p>The list the server sent back at the last sync.</p>
+        <ul id="server" aria-label="Tasks on the live server"></ul>
+        <details id="account" hidden>
+          <summary>See these tasks in the app</summary>
+          <p>Log in to the phone app with this test account:</p>
+          <p>Email: <code id="email"></code><br>Password: <code id="password"></code></p>
+        </details>
       </div>
     </div>
     <noscript><p>The demo needs JavaScript.</p></noscript>
@@ -92,7 +93,7 @@
       <div><dt>Flutter and Cubit</dt><dd>The screens, and the state behind them.</dd></div>
       <div><dt>SQLite</dt><dd>The tasks saved on the phone.</dd></div>
       <div><dt>Secure storage</dt><dd>The login key, encrypted by the phone.</dd></div>
-      <div><dt><a href="https://codersahel.github.io/task-app-backend/">Task App Backend</a></dt><dd>The API for accounts, tasks and sync. Its page has a demo that uses the live server.</dd></div>
+      <div><dt><a href="https://codersahel.github.io/task-app-backend/">Task App Backend</a></dt><dd>The API for accounts, tasks and sync. You can call it from its page.</dd></div>
     </dl>
   </section>
 
@@ -117,7 +118,7 @@ flutter run</code></pre>
   </section>
 </main>
 <footer class="wrap">Made by Sahel Bej. <a href="https://github.com/CoderSahel/Task-app">Source code on GitHub</a></footer>
-<script src="sync.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="sync.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

@@ -1,14 +1,18 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const demo = createDemo();
+const STORE = "task-app-demo";
 
-const MESSAGES = {
-  [SYNCED]: "Synced. The phone and the server have the same list.",
-  [OFFLINE]: "Can't reach the server. Changes are saved on this phone.",
-  [FAILED]: "Not synced. The server had a problem. Changes are saved on this phone.",
-  [EXPIRED]: "Your login has expired. The app goes back to the login page and keeps your changes.",
-};
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; }
+}
+function save(store) {
+  try { localStorage.setItem(STORE, JSON.stringify(store)); } catch { /* Works until the page closes. */ }
+}
+
+const demo = createStore(load(), save);
+let running = false;
+let again = false;
 
 function button(text, label, action) {
   const element = document.createElement("button");
@@ -22,25 +26,29 @@ function button(text, label, action) {
 
 function item(task, onPhone) {
   const row = document.createElement("li");
-  row.style.background = task.color;
+  row.style.background = `#${task.hexColor}`;
   const title = document.createElement("strong");
   title.textContent = task.title;
   row.append(title);
+  const state = document.createElement("span");
   if (onPhone) {
-    const state = document.createElement("span");
     state.textContent = task.synced ? "Synced" : "Not synced yet";
     const actions = document.createElement("div");
     actions.append(
       button("Rename", `Rename ${task.title}`, () => {
         const title = prompt("New title", task.title)?.trim();
-        if (title) change(() => demo.rename(task.id, title.slice(0, 200)));
+        if (title) { demo.rename(task.id, title.slice(0, 200)); sync(); }
       }),
       button("Delete", `Delete ${task.title}`, () => {
-        change(() => demo.remove(task.id));
+        demo.remove(task.id);
         $("title").focus();
+        sync();
       }),
     );
     row.append(state, actions);
+  } else {
+    state.textContent = `Last changed ${new Date(task.updatedAt).toLocaleString()}`;
+    row.append(state);
   }
   return row;
 }
@@ -55,42 +63,63 @@ function fill(list, tasks, onPhone, empty) {
   }
 }
 
-function sync() {
-  const result = demo.sync();
-  const deletes = demo.waitingDeletes();
-  $("status").textContent = MESSAGES[result] + (deletes ? ` Deletes waiting: ${deletes}.` : "");
-  $("again").textContent = result === EXPIRED ? "Log in again" : "Sync now";
-  fill($("phone"), demo.phoneTasks(), true, "No tasks yet.");
-  fill($("server"), demo.serverTasks(), false, "Nothing here yet.");
+function show(message) {
+  if (message) $("status").textContent = message;
+  const { store } = demo;
+  fill($("phone"), store.tasks.filter((task) => !task.deleted), true, "No tasks yet.");
+  fill($("server"), store.server ?? [], false,
+    store.server ? "The server has no tasks for you." : "Add a task to connect to the server.");
+  $("account").hidden = !store.token;
+  if (store.token) {
+    $("email").textContent = store.account.email;
+    $("password").textContent = store.account.password;
+  }
 }
 
-function change(action) {
-  action();
-  sync();
+async function sync() {
+  if ($("offline").checked) {
+    const count = demo.waiting();
+    show(count
+      ? `Offline. Changes waiting in this browser: ${count}.`
+      : "Offline. Changes will wait in this browser.");
+    return;
+  }
+  if (running) { again = true; show(); return; }
+  running = true;
+  $("again").disabled = true;
+  show("Talking to the server…");
+  const slow = setTimeout(() => show("The free server is waking up. This can take a minute or two."), 4000);
+  let message;
+  try {
+    do {
+      again = false;
+      await demo.sync();
+    } while (again && !$("offline").checked);
+    message = `Synced with the live server at ${new Date().toLocaleTimeString()}.`;
+  } catch (error) {
+    message = error instanceof ServerError
+      ? `Not synced. The server answered: ${error.message}`
+      : "Can't reach the server. Changes are saved in this browser.";
+  }
+  clearTimeout(slow);
+  running = false;
+  $("again").disabled = false;
+  show(message);
+  if (again || $("offline").checked) sync();
 }
 
 $("add").addEventListener("submit", (event) => {
   event.preventDefault();
   const title = $("title").value.trim();
   if (!title) return;
-  change(() => demo.add(title, new FormData(event.target).get("color")));
+  demo.add(title, new FormData(event.target).get("color"));
   $("title").value = "";
   $("title").focus();
-});
-
-// The app also syncs by itself when a connection comes back.
-$("connection").addEventListener("change", (event) => {
-  demo.setConnection(event.target.value);
   sync();
 });
+$("offline").addEventListener("change", sync);
+$("again").addEventListener("click", sync);
+window.addEventListener("online", () => { if (demo.store.account) sync(); });
 
-$("again").addEventListener("click", () => {
-  if ($("connection").value === EXPIRED) {
-    $("connection").value = "online";
-    demo.setConnection("online");
-  }
-  sync();
-});
-
-demo.setConnection($("connection").value);
-sync();
+show("Add a task to start. It is saved here first, then sent to the live server.");
+if (demo.store.account) sync();
