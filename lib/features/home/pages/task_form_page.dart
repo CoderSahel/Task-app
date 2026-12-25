@@ -138,7 +138,13 @@ class _TaskFormPageState extends State<TaskFormPage> {
         title: Text(widget.task == null ? 'Add New Task' : 'Edit Task'),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
+        // Keeps SAVE clear of the phone's navigation bar.
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Form(
           key: formKey,
           child: Column(

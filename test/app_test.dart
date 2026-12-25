@@ -154,6 +154,28 @@ void main() {
     expect(find.text('Incorrect email or password!'), findsOneWidget);
   });
 
+  testWidgets('the whole week and the Save button stay visible', (
+    tester,
+  ) async {
+    await open(tester, loggedInAs: 'ann');
+    tester.view.physicalSize = const Size(384, 832);
+    tester.view.padding = const FakeViewPadding(top: 40, bottom: 48);
+    await tester.pumpAndSettle();
+    for (final day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+      expect(tester.getRect(find.text(day)).right, lessThan(384));
+    }
+
+    await tester.tap(find.byTooltip('Add task'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(ElevatedButton, 'SAVE');
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(832 - 48));
+  });
+
   testWidgets('an offline task syncs when mobile data returns', (tester) async {
     await open(tester, loggedInAs: 'ann');
     server.offline = true;

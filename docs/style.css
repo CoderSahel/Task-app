@@ -39,3 +39,8 @@ pre { background: var(--panel); border: 1px solid var(--line); border-radius: .6
 code { font-family: ui-monospace, monospace; font-size: .92em; }
 footer { padding-block: 2rem; border-top: 1px solid var(--line); color: var(--soft); }
 @media (max-width: 42rem) { .demo { grid-template-columns: minmax(0, 1fr); } }
+.shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-top: 1.5rem; }
+.shots figure { margin: 0; }
+.shots img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 1.25rem; }
+.shots figcaption { margin-top: .75rem; color: var(--soft); font-size: .95rem; }
+@media (max-width: 42rem) { .shots { grid-template-columns: repeat(3, 70%); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: .75rem; } .shots figure { scroll-snap-align: start; } }

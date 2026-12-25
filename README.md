@@ -13,6 +13,14 @@ A to-do app for Android that keeps working offline, built with Flutter. Tasks ar
 - Show whether a sync failed because of the connection, the server or an expired login.
 - Keep each account's tasks separate on a shared phone.
 
+## Screens
+
+From an Android phone:
+
+| Tasks for the chosen day, with the whole week on top | No connection | Adding a task with a date, a time and a color |
+|---|---|---|
+| <img src="docs/screens/tasks.webp" width="240" alt="Task list for Saturday 26 December with three colored tasks and their times"> | <img src="docs/screens/offline.webp" width="240" alt="The same list with a message that the server cannot be reached and a crossed-out cloud beside one task"> | <img src="docs/screens/new-task.webp" width="240" alt="Form with a title, a description, a date, a time and a color wheel"> |
+
 ## Run it
 
 You need [Flutter](https://docs.flutter.dev/get-started/install) and an Android phone or emulator.

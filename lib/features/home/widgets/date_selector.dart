@@ -61,60 +61,61 @@ class _DateSelectorState extends State<DateSelector> {
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: SizedBox(
             height: 80,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: weekDates.length,
-              itemBuilder: (context, index) {
-                final date = weekDates[index];
-                bool isSelected =
-                    DateFormat('d').format(widget.selectedDate) ==
-                        DateFormat('d').format(date) &&
-                    widget.selectedDate.month == date.month &&
-                    widget.selectedDate.year == date.year;
-                return GestureDetector(
-                  onTap: () => widget.onTap(date),
-                  child: Container(
-                    width: 70,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      color: isSelected ? Colors.deepOrangeAccent : null,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isSelected
-                            ? Colors.deepOrangeAccent
-                            : Colors.grey.shade300,
-                        width: 2,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          DateFormat("d").format(date),
-                          style: TextStyle(
-                            color: isSelected ? Colors.white : Colors.black87,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          DateFormat("E").format(date),
-                          style: TextStyle(
-                            color: isSelected ? Colors.white : Colors.black87,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+            // The whole week fits, so the selected day is always visible.
+            child: Row(
+              spacing: 6,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final date in weekDates) Expanded(child: _buildDay(date)),
+              ],
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildDay(DateTime date) {
+    final isSelected = DateUtils.isSameDay(widget.selectedDate, date);
+    final textColor = isSelected ? Colors.white : Colors.black87;
+    return GestureDetector(
+      onTap: () => widget.onTap(date),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.deepOrangeAccent : null,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? Colors.deepOrangeAccent : Colors.grey.shade300,
+            width: 2,
+          ),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                DateFormat("d").format(date),
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                DateFormat("E").format(date),
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
